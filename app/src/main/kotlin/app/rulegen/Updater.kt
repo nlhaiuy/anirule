@@ -19,7 +19,8 @@ import kotlin.concurrent.thread
 /**
  * 从本仓库的 GitHub Releases 检查并下载新版本，通过 Shizuku 静默安装。
  * Shizuku 不可用时，打开浏览器手动下载。公开方法都在主线程调用。
- * isBusy 返回 true 时（正在生成规则）暂不安装，因为安装会结束应用进程。
+ * 启动时的自动检查在 isBusy 返回 true（正在自动操作）时暂不安装，因为安装会结束应用进程。
+ * 用户手动点“检查更新”时总是安装；规则已随时保存在历史里。
  */
 class Updater(
     private val activity: Activity,
@@ -27,6 +28,7 @@ class Updater(
     private val show: (String) -> Unit,
 ) {
     private var working = false
+    private var requestedByUser = false
     private var pending: UpdateCheck.Release? = null
 
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { code, result ->
@@ -45,6 +47,7 @@ class Updater(
         // 等待授权时允许手动重试，避免授权弹窗没有回调时卡住
         if (working && !(manual && pending != null)) return
         working = true
+        requestedByUser = manual
         pending = null
         show("正在检查更新……")
         thread {
@@ -97,8 +100,8 @@ class Updater(
     }
 
     private fun install(file: File) {
-        if (isBusy()) {
-            finish("新版本已下载。生成结束后点“检查更新”安装")
+        if (!requestedByUser && isBusy()) {
+            finish("新版本已下载。点菜单里的“检查更新”即可安装")
             return
         }
         show("正在安装，完成后应用会关闭，请重新打开")

@@ -88,13 +88,8 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        // 安装更新会结束应用，识别进行到一半时先不装
-        updater = Updater(this, isBusy = ::busy, show = ::showBanner).also { it.checkForUpdate(manual = false) }
-    }
-
-    private fun busy(): Boolean {
-        val current = session ?: return false
-        return current.autoRunning || (current.latest.rule != null && !current.latest.complete)
+        // 安装更新会结束应用，自动操作进行中先不装
+        updater = Updater(this, isBusy = { session?.autoRunning == true }, show = ::showBanner).also { it.checkForUpdate(manual = false) }
     }
 
     // ---------- 界面 ----------
@@ -199,7 +194,8 @@ class MainActivity : AppCompatActivity() {
             status.ifEmpty { null },
             problem,
             if (progress == null) "输入网址后点“自动生成”；想自己操作就点“打开”"
-            else progress.hint.takeUnless { current.autoRunning },
+            // 自动操作结束时的提示里已经带有下一步操作，不重复显示
+            else progress.hint.takeUnless { current.autoRunning || status.endsWith(it) },
         ).joinToString("\n")
         auto.text = if (current?.autoRunning == true) "停止" else "自动生成"
         copy.isEnabled = progress?.rule != null
