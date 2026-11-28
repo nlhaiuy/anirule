@@ -200,7 +200,8 @@ class Analyzer(val keyword: String, var siteName: String = "示例动漫", var i
             val inferred = try {
                 JsonApi.inferSubject(api.data)
             } catch (_: IllegalArgumentException) {
-                detailProblem = "抓到了带结果 ID 的接口 ${api.record.url.substringBefore('?')}，但没认出支持的剧集格式"
+                // 详情接口通常最先返回；后面的评论等接口不覆盖它
+                if (detailProblem.isEmpty()) detailProblem = "抓到了带结果 ID 的接口 ${api.record.url.substringBefore('?')}，但没认出支持的剧集格式"
                 continue
             }
             val selectId = inferred.episodes["selectId"] as String
