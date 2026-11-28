@@ -68,6 +68,17 @@ class AnalyzerTest {
         assertEquals("apikey: k123\nAuthorization: Bearer k123", rule.text("headers"))
     }
 
+    @Test fun unsupportedEpisodeFormatIsExplained() {
+        val a = Analyzer(kw)
+        a.add(searchRec)
+        // 剧集是 [标题, 令牌] 这样的嵌套数组，而不是对象数组
+        a.add(rec("https://api.site.example/v2/detail/102", "", """{"video":{"id":102,"playlists":{"x":[["第01集","t1"]]}}}"""))
+        assertEquals(StageState.PROBLEM, a.snapshot().detail.state)
+        assertTrue("/v2/detail/102" in a.snapshot().detail.detail)
+        a.add(detailRec) // 之后抓到支持的接口时，提示应当消失
+        assertEquals(StageState.DONE, a.snapshot().detail.state)
+    }
+
     @Test fun requestWithoutKeywordIsNotTreatedAsSearch() {
         val a = Analyzer(kw)
         a.add(rec("https://api.site.example/hot", "", results))

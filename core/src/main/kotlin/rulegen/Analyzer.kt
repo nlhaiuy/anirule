@@ -189,6 +189,7 @@ class Analyzer(val keyword: String, var siteName: String = "示例动漫", var i
     private class DetailHit(val api: Api, val itemId: String, val episodeIds: List<String>)
 
     private fun findDetail(found: SearchHit): DetailHit? {
+        detailProblem = ""
         for (api in apis) {
             if (api === found.api) continue
             val request = api.record.body
@@ -198,7 +199,10 @@ class Analyzer(val keyword: String, var siteName: String = "示例动漫", var i
             } ?: continue
             val inferred = try {
                 JsonApi.inferSubject(api.data)
-            } catch (_: IllegalArgumentException) { continue }
+            } catch (_: IllegalArgumentException) {
+                detailProblem = "抓到了带结果 ID 的接口 ${api.record.url.substringBefore('?')}，但没认出支持的剧集格式"
+                continue
+            }
             val selectId = inferred.episodes["selectId"] as String
             val episodeIds = if (selectId.isEmpty()) emptyList() else
                 JsonApi.select(api.data, inferred.episodes["selectEpisodes"] as String)
@@ -286,12 +290,15 @@ class Analyzer(val keyword: String, var siteName: String = "示例动漫", var i
             else -> Stage(StageState.PROBLEM, report.message)
         }
         val searchStage = stage(searchTest, "接口，${found.count} 个结果")
-        val detailStage = stage(detailTest, "剧集接口")
+        val detailStage = if (detail == null && detailProblem.isNotEmpty()) Stage(StageState.PROBLEM, detailProblem)
+        else stage(detailTest, "剧集接口")
         val playStage = stage(playTest, "播放接口")
         return Progress(
             Mode.JSON_API, searchStage, detailStage, playStage, rule.takeIf { searchTest.ok },
             when {
                 !searchTest.ok -> searchHint()
+                detail == null && detailProblem.isNotEmpty() ->
+                    "如果这就是详情页，说明暂时不支持这个站点的接口，重复点击没有用；请把诊断信息发给开发者"
                 detailStage.state != StageState.DONE -> "请在网页里点进任意一个搜索结果"
                 playStage.state != StageState.DONE -> "请点任意一集开始播放（如有“播放”按钮也点一下）"
                 else -> "规则已完整，可以复制或分享"
