@@ -108,8 +108,9 @@ object RuleGen {
             throw GenerateException("页面里没有找到包含关键词的元素：关键词没搜到结果，或结果由 JS 动态加载")
         }
 
-        // 选出最像"结果列表"的一组：可解析的不同链接数多者优先
-        data class Candidate(val score: Pair<Int, Int>, val linked: List<Pair<Element, Element>>)
+        // 选出最像"结果列表"的一组：不同链接数多者优先；一样多时，名称本身在链接里的优先
+        // （只有 1 条结果时，靠这一点排除"关键词 XX 的搜索结果"这类提示文字）
+        data class Candidate(val score: List<Int>, val linked: List<Pair<Element, Element>>)
         var best: Candidate? = null
         for ((_, els) in seeds.groupBy { chainOf(it).joinToString(" > ") }) {
             val linked = els.mapNotNull { e ->
@@ -117,11 +118,15 @@ object RuleGen {
                 if (a != null && a.hasAttr("href")) e to a else null
             }
             if (linked.isEmpty()) continue
-            val score = linked.map { it.second.attr("href") }.toSet().size to linked.size
+            val score = listOf(
+                linked.map { it.second.attr("href") }.toSet().size,
+                linked.count { linkAnchorOf(it.first) != null },
+                linked.size,
+            )
             val b = best
-            if (b == null || score.first > b.score.first ||
-                (score.first == b.score.first && score.second > b.score.second)
-            ) best = Candidate(score, linked)
+            val better = b == null || score.indices.firstOrNull { score[it] != b.score[it] }
+                ?.let { score[it] > b.score[it] } == true
+            if (better) best = Candidate(score, linked)
         }
         val chosen = best ?: throw GenerateException("找到了关键词，但附近没有可用的链接 (a[href])")
         val linked = chosen.linked

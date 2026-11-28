@@ -147,6 +147,26 @@ class AnalyzerTest {
         assertEquals("no-channel", a.snapshot().rule!!.text("channelFormatId"))
     }
 
+    @Test fun singleResultIsNotConfusedWithKeywordEcho() {
+        val html = """<html><body><div class="box">
+            <h6 class="head">关键词 <span class="kw">$kw</span> 搜索结果如下，共 1 条记录</h6>
+            <div class="card">
+              <a class="cover" href="/detail/1"><img src="/1.jpg" alt="$kw"></a>
+              <div class="body">
+                <h5 class="title"><a href="/detail/1">$kw！</a></h5>
+                <a class="btn" href="/detail/1">资源详情</a><a class="btn play" href="/play/1/1/1">在线播放</a>
+              </div>
+            </div></div></body></html>"""
+        val a = Analyzer(kw)
+        a.raw(searchUrl, html)
+        a.page(searchUrl, html)
+        assertEquals(StageState.DONE, a.snapshot().search.state, a.snapshot().search.detail)
+        assertEquals("a", a.snapshot().rule!!.text("subjectFormatId"))
+        val report = RuleGen.testRule(a.snapshot().rule!!, html, kw)
+        assertEquals(listOf("$kw！"), report.names)
+        assertEquals(listOf("/detail/1"), report.links)
+    }
+
     @Test fun htmlWaitsForRawPage() {
         val a = Analyzer(kw)
         a.page(searchUrl, resultHtml)

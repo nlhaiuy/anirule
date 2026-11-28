@@ -130,7 +130,8 @@ class Analyzer(val keyword: String, var siteName: String = "示例动漫", var i
         } else {
             searchProblem = if (generate(rendered, template)?.second?.ok == true)
                 "结果由网页脚本生成，原始页面里没有；暂时也没抓到可用的搜索接口"
-            else "搜索页上没认出结果列表：可能没有结果、需要验证，或搜索太频繁"
+            else "搜索页上没认出结果列表（${result?.second?.message ?: "找不到带链接的关键词"}）：" +
+                "可能没有结果、需要验证、搜索太频繁，或页面结构暂不支持"
         }
     }
 
