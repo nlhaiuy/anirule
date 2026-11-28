@@ -173,6 +173,7 @@ class Analyzer(val keyword: String, var siteName: String = "示例动漫", var i
         val config = args.getValue("searchConfig").jsonObject.toMutableMap()
         config["requestInterval"] = JsonPrimitive(3000)
         htmlDetail?.let { config.putAll(it.config) }
+        probe.matchVideo()?.let { config["matchVideo"] = it }
         args["searchConfig"] = JsonObject(config)
         args["name"] = JsonPrimitive(siteName)
         args["iconUrl"] = JsonPrimitive(iconUrl)
@@ -347,7 +348,10 @@ class Analyzer(val keyword: String, var siteName: String = "示例动漫", var i
                 else -> Stage(StageState.WAITING)
             }
             val playStage = when {
-                probe.found -> Stage(StageState.DONE, "抓到默认规则能匹配的视频地址")
+                probe.found -> Stage(
+                    StageState.DONE,
+                    if (probe.matchVideo() != null) "抓到视频地址，已写入匹配规则" else "抓到默认规则能匹配的视频地址",
+                )
                 else -> Stage(StageState.WAITING, if (probe.nested) "已打开嵌套播放页，还没看到匹配的视频地址" else "")
             }
             Progress(
@@ -356,7 +360,7 @@ class Analyzer(val keyword: String, var siteName: String = "示例动漫", var i
                 when {
                     detail == null -> "请在网页里点进任意一个搜索结果"
                     !probe.found -> "请点一集并让视频开始播放，用来检查 Animeko 能否找到视频（规则已可复制，但播放未验证）"
-                    else -> "已看到可匹配的视频地址；能否播放请在 Animeko 里确认"
+                    else -> "已看到可匹配的视频地址；请重新复制规则导入 Animeko，确认能否播放"
                 },
             )
         }

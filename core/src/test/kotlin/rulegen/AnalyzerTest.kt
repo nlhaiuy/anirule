@@ -147,6 +147,24 @@ class AnalyzerTest {
         assertEquals("no-channel", a.snapshot().rule!!.text("channelFormatId"))
     }
 
+    @Test fun videoWithoutExtensionIsWrittenIntoRule() {
+        val a = Analyzer(kw)
+        a.raw(searchUrl, resultHtml); a.page(searchUrl, resultHtml)
+        a.raw("$base/v/1.html", detailHtml); a.page("$base/v/1.html", detailHtml)
+        a.resource("https://jx.example.com:8443/vip/?url=age_x")
+        assertFalse("matchVideo" in a.snapshot().rule!!.config())
+        val video = "https://v16.muscdn.com/a896/6b0c09ff/video/tos/alisg/tos-alisg-v-0051c001-sg/okfPoV/"
+        a.resource(video)
+        assertEquals(StageState.DONE, a.snapshot().play.state)
+        val match = a.snapshot().rule!!.config()["matchVideo"]!!.jsonObject
+        val videoRegex = Regex(match["matchVideoUrl"]!!.jsonPrimitive.content)
+        val nestedRegex = Regex(match["matchNestedUrl"]!!.jsonPrimitive.content)
+        assertTrue(videoRegex.containsMatchIn(video))
+        assertFalse(nestedRegex.containsMatchIn(video))
+        assertTrue(videoRegex.containsMatchIn("https://cdn.example.com/a/index.m3u8"))
+        assertFalse(videoRegex.containsMatchIn("https://cdn.example.com/player/global.min.js"))
+    }
+
     @Test fun singleResultIsNotConfusedWithKeywordEcho() {
         val html = """<html><body><div class="box">
             <h6 class="head">关键词 <span class="kw">$kw</span> 搜索结果如下，共 1 条记录</h6>
