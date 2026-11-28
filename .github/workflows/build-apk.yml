@@ -55,14 +55,6 @@ jobs:
         working-directory: capture
         run: npm test
 
-      - name: Run Python prototype tests
-        if: ${{ !cancelled() }}
-        working-directory: proto
-        run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install -q beautifulsoup4
-          "$RUNNER_TEMP/venv/bin/python" -m unittest -v
-
       # 全部测试通过才发布，应用内更新从这里下载
       - name: Publish release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

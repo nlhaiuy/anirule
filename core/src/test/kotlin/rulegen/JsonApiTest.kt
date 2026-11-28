@@ -48,9 +48,8 @@ class JsonApiTest {
 
     @Test
     fun defaultArgsMatchBlankTemplate() {
-        // 在 core 目录下运行时，fixture 位于 ../proto/fixtures
-        val f = listOf("../proto/fixtures/blank_json_api.json", "proto/fixtures/blank_json_api.json")
-            .map(::File).firstOrNull { it.exists() } ?: return
+        val f = listOf("fixtures/blank_json_api.json", "core/fixtures/blank_json_api.json")
+            .map(::File).first { it.exists() }
         val blank = Json.parseToJsonElement(f.readText()).jsonObject["mediaSources"]!!.jsonArray[0]
             .jsonObject["arguments"]!!
         assertEquals(blank, JsonApi.toJson(JsonApi.defaultArgs("JSON API")))
