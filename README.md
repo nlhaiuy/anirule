@@ -10,7 +10,6 @@
 - `proto/`：Python 原型，已用 unittest 跑通 9 个用例（`cd proto && python3 -m unittest -v test_rulegen`）
 - `core/`：Kotlin/JVM 版本（Jsoup + kotlinx.serialization），由原型移植，测试用例一一对应
   - 运行：`gradle :core:test`（需要能访问 Maven Central / Google Maven）
-  - 注意：此版本尚未在编译环境里跑过
 
 ## 生成逻辑
 
@@ -50,8 +49,8 @@
    - 抓不全时给出"部分成功"（只有搜索阶段，或缺播放阶段）并写明原因
 3. `app/`：WebView 适配层（`WebViewBrowser`）与一个输入框的界面（`MainActivity`）。
 
-测试：`cd capture && node --test capture.test.js`（15 个）；`cd proto && python3 -m unittest`（47 个）。
-`app/` 与 Kotlin 部分尚未编译。
+测试：`cd capture && npm test`（18 个）；`cd proto && python3 -m unittest`（47 个）；`gradle :core:test`。
+CI 会构建调试版 APK 并运行以上三组测试，APK 在 Actions 运行页面的 `anirule-debug-apk` 附件里下载。
 
 ## 尚未支持
 

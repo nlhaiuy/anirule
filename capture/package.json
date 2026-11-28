@@ -2,9 +2,9 @@
   "name": "capture",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "capture.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test capture.test.js"
   },
   "keywords": [],
   "author": "",

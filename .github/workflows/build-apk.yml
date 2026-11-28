@@ -3,7 +3,13 @@ name: Build APK
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
+
+# 同一分支有新提交时，取消还没跑完的旧构建
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -11,6 +17,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -37,16 +44,26 @@ jobs:
           name: anirule-debug-apk
           path: anirule-debug.apk
 
-      # 测试单独跑：Kotlin 测试失败不影响 APK 产出，但会在日志里显示
+      # 测试放在上传 APK 之后：测试失败时 APK 仍可下载，但本次构建会标记为失败
       - name: Run core tests
-        continue-on-error: true
         run: |
           set -o pipefail
           gradle :core:test --stacktrace --console=plain 2>&1 | tee test.log
 
+      - name: Run capture.js tests
+        if: ${{ !cancelled() }}
+        working-directory: capture
+        run: npm test
+
+      - name: Run Python prototype tests
+        if: ${{ !cancelled() }}
+        working-directory: proto
+        run: python3 -m unittest -v
+
       # 不管成功失败，都把日志推到 ci-log 分支，方便排查（只保留最近一次）
       - name: Push logs to ci-log branch
-        if: always()
+        # PR 构建不推送（来自 fork 的 PR 没有写权限）
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         run: |
           mkdir -p /tmp/logrepo && cd /tmp/logrepo
           git init -q -b ci-log
