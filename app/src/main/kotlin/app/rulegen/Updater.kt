@@ -12,6 +12,7 @@ import androidx.core.content.pm.PackageInfoCompat
 import rikka.shizuku.Shizuku
 import rulegen.UpdateCheck
 import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
@@ -88,13 +89,43 @@ class Updater(
         pending = null
         show("正在下载新版本 ${release.versionCode}……")
         thread {
-            val file = File(activity.cacheDir, "update.apk")
-            val result = runCatching {
-                open(release.apkUrl).inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
-                check(file.length() == release.size) { "下载不完整" }
-            }
+            // 按版本号命名：中断后下次可以接着下，不会和别的版本混在一起
+            val file = File(activity.cacheDir, "update-${release.versionCode}.apk")
+            activity.cacheDir.listFiles().orEmpty()
+                .filter { it.name.startsWith("update") && it.name != file.name }
+                .forEach { it.delete() }
+            val result = runCatching { download(release, file) }
             activity.runOnUiThread {
-                result.fold({ install(file) }, { finish("下载失败: ${it.message}") })
+                result.fold(
+                    { install(file) },
+                    { finish("下载失败: ${it.message}。点菜单里的“检查更新”可接着下载") },
+                )
+            }
+        }
+    }
+
+    /** 网络中断时自动重试，并从已下载的位置继续。只能在后台线程调用。 */
+    private fun download(release: UpdateCheck.Release, file: File) {
+        var attempt = 1
+        while (true) {
+            if (file.length() > release.size) file.delete()
+            if (file.length() == release.size) return
+            try {
+                val have = file.length()
+                val connection = open(release.apkUrl, from = have)
+                // 服务器不接受续传时返回 200 和完整内容，此时从头写
+                val append = connection.responseCode == 206
+                connection.inputStream.use { input ->
+                    FileOutputStream(file, append).use { input.copyTo(it) }
+                }
+                check(file.length() == release.size) { "下载不完整" }
+                return
+            } catch (e: Exception) {
+                if (attempt >= MAX_ATTEMPTS) throw e
+                attempt++
+                val next = attempt
+                activity.runOnUiThread { show("下载中断，正在重试（第 $next/$MAX_ATTEMPTS 次）……") }
+                Thread.sleep(2_000)
             }
         }
     }
@@ -138,17 +169,20 @@ class Updater(
         show(message)
     }
 
-    private fun open(url: String): HttpURLConnection {
+    private fun open(url: String, from: Long = 0): HttpURLConnection {
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = 15_000
         connection.readTimeout = 30_000
         connection.setRequestProperty("User-Agent", "anirule-updater")
-        check(connection.responseCode == 200) { "HTTP ${connection.responseCode}" }
+        if (from > 0) connection.setRequestProperty("Range", "bytes=$from-")
+        val code = connection.responseCode
+        check(code == 200 || (from > 0 && code == 206)) { "HTTP $code" }
         return connection
     }
 
     private companion object {
         const val LATEST_URL = "https://api.github.com/repos/nlhaiuy/anirule/releases/latest"
         const val REQUEST_CODE = 1001
+        const val MAX_ATTEMPTS = 5
     }
 }
