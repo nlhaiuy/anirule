@@ -76,7 +76,10 @@ jobs:
       - name: Run Python prototype tests
         if: ${{ !cancelled() }}
         working-directory: proto
-        run: python3 -m unittest -v
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q beautifulsoup4
+          "$RUNNER_TEMP/venv/bin/python" -m unittest -v
 
       # 全部测试通过、且用固定密钥签名时才发布，应用内更新从这里下载
       - name: Publish release
