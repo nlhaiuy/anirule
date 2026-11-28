@@ -52,6 +52,18 @@
 测试：`cd capture && npm test`（18 个）；`cd proto && python3 -m unittest`（47 个）；`gradle :core:test`。
 CI 会构建调试版 APK 并运行以上三组测试，APK 在 Actions 运行页面的 `anirule-debug-apk` 附件里下载。
 
+## 应用内自动更新（Shizuku）
+
+应用启动时检查本仓库的最新 Release。发现新版本且 [Shizuku](https://shizuku.rikka.app/) 正在运行时，下载后静默安装（首次需要授权）；
+安装完成后应用会关闭，需要手动重新打开。Shizuku 不可用时，点"检查更新"会用浏览器下载。
+
+发布前需要在仓库 Settings → Secrets and variables → Actions 添加两个密钥：
+
+- `SIGNING_KEYSTORE_BASE64`：PKCS12 密钥库（别名 `anirule`）的 base64 内容
+- `SIGNING_PASSWORD`：密钥库密码
+
+请备份密钥库，丢失后已安装的应用无法再覆盖更新。从旧的调试版换到固定签名版本时，需要先卸载一次。
+
 ## 尚未支持
 
 - 只输入网址就自动发现 json-api 接口（做不到可靠推导）

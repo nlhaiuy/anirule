@@ -21,6 +21,7 @@ import kotlin.concurrent.thread
 class MainActivity : AppCompatActivity() {
     private val pretty = Json { prettyPrint = true; encodeDefaults = true }
     private var resultJson = ""
+    private var updater: Updater? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,6 +33,8 @@ class MainActivity : AppCompatActivity() {
         val start = Button(this).apply { text = "自动生成规则" }
         val share = Button(this).apply { text = "复制 / 分享规则 JSON"; isEnabled = false }
         val status = TextView(this).apply { text = "就绪"; setPadding(8, 8, 8, 8) }
+        val update = Button(this).apply { text = "检查更新" }
+        val updateStatus = TextView(this).apply { setPadding(8, 8, 8, 8) }
         val web = WebView(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -39,6 +42,8 @@ class MainActivity : AppCompatActivity() {
             addView(start, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(share, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(status, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(update, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(updateStatus, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(web, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         }
         setContentView(root)
@@ -71,10 +76,19 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        // 启动时自动检查；生成规则期间 start 按钮不可用，此时不安装
+        updater = Updater(this, isBusy = { !start.isEnabled }, show = { updateStatus.text = it })
+            .also { it.checkForUpdate(manual = false) }
+        update.setOnClickListener { updater?.checkForUpdate(manual = true) }
         share.setOnClickListener {
             (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("rule", resultJson))
             startActivity(Intent.createChooser(
                 Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, resultJson), "分享规则"))
         }
+    }
+
+    override fun onDestroy() {
+        updater?.dispose()
+        super.onDestroy()
     }
 }

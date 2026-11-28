@@ -11,9 +11,21 @@ android {
         applicationId = "app.rulegen"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        // CI 用构建序号作版本号，应用内更新靠它判断新旧
+        val build = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
+        versionCode = build
+        versionName = "0.1.$build"
     }
+    // 覆盖安装要求每次签名一致。CI 从仓库 Secrets 取固定密钥；没有时用默认调试密钥。
+    System.getenv("SIGNING_KEYSTORE_FILE")?.let { path ->
+        signingConfigs.getByName("debug") {
+            storeFile = file(path)
+            storePassword = System.getenv("SIGNING_PASSWORD")
+            keyAlias = "anirule"
+            keyPassword = System.getenv("SIGNING_PASSWORD")
+        }
+    }
+    buildFeatures { aidl = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -33,5 +45,7 @@ dependencies {
     implementation(project(":core"))
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.webkit:webkit:1.11.0")
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 }

@@ -30,8 +30,24 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
+      # 固定签名密钥来自仓库 Secrets；PR 构建不使用
+      - name: Load signing key
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/signing.p12"
+            echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/signing.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::未配置签名密钥，本次不发布自动更新版本"
+          fi
+
       # GitHub 的 ubuntu 运行环境自带 Android SDK 并设置了 ANDROID_HOME，settings.gradle.kts 会因此包含 :app
       - name: Build debug APK
+        env:
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
           set -o pipefail
           gradle :app:assembleDebug --stacktrace --console=plain 2>&1 | tee build.log
@@ -46,6 +62,8 @@ jobs:
 
       # 测试放在上传 APK 之后：测试失败时 APK 仍可下载，但本次构建会标记为失败
       - name: Run core tests
+        env:
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
           set -o pipefail
           gradle :core:test --stacktrace --console=plain 2>&1 | tee test.log
@@ -59,6 +77,15 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: proto
         run: python3 -m unittest -v
+
+      # 全部测试通过、且用固定密钥签名时才发布，应用内更新从这里下载
+      - name: Publish release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && env.SIGNING_KEYSTORE_FILE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$GITHUB_RUN_NUMBER" anirule-debug.apk \
+            --target "$GITHUB_SHA" --title "v0.1.$GITHUB_RUN_NUMBER" --generate-notes --latest
 
       # 不管成功失败，都把日志推到 ci-log 分支，方便排查（只保留最近一次）
       - name: Push logs to ci-log branch
