@@ -57,12 +57,9 @@ CI 会构建调试版 APK 并运行以上三组测试，APK 在 Actions 运行�
 应用启动时检查本仓库的最新 Release。发现新版本且 [Shizuku](https://shizuku.rikka.app/) 正在运行时，下载后静默安装（首次需要授权）；
 安装完成后应用会关闭，需要手动重新打开。Shizuku 不可用时，点"检查更新"会用浏览器下载。
 
-发布前需要在仓库 Settings → Secrets and variables → Actions 添加两个密钥：
+推到 `main` 且全部测试通过后，CI 自动发布 Release，不需要配置任何 Secrets。从旧的调试版换过来时，需要先卸载一次。
 
-- `SIGNING_KEYSTORE_BASE64`：PKCS12 密钥库（别名 `anirule`）的 base64 内容
-- `SIGNING_PASSWORD`：密钥库密码
-
-请备份密钥库，丢失后已安装的应用无法再覆盖更新。从旧的调试版换到固定签名版本时，需要先卸载一次。
+签名密钥是 `app/debug.keystore`。仓库公开时任何人都能用它签出可覆盖安装本应用的安装包，所以只安装本仓库 Releases 里的 APK。
 
 ## 尚未支持
 

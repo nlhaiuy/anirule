@@ -16,14 +16,12 @@ android {
         versionCode = build
         versionName = "0.1.$build"
     }
-    // 覆盖安装要求每次签名一致。CI 从仓库 Secrets 取固定密钥；没有时用默认调试密钥。
-    System.getenv("SIGNING_KEYSTORE_FILE")?.let { path ->
-        signingConfigs.getByName("debug") {
-            storeFile = file(path)
-            storePassword = System.getenv("SIGNING_PASSWORD")
-            keyAlias = "anirule"
-            keyPassword = System.getenv("SIGNING_PASSWORD")
-        }
+    // 覆盖安装要求每次签名一致，所以密钥固定放在仓库里。仓库公开时这把密钥也是公开的。
+    signingConfigs.getByName("debug") {
+        storeFile = file("debug.keystore")
+        storePassword = "android"
+        keyAlias = "anirule"
+        keyPassword = "android"
     }
     buildFeatures { aidl = true }
     compileOptions {
