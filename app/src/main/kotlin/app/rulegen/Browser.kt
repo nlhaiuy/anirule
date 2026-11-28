@@ -7,6 +7,7 @@ import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewCompat
@@ -26,6 +27,8 @@ class Browser(
     private val onUrl: (String) -> Unit,
     /** 在 WebView 的 JS 线程回调。 */
     private val onRecord: (CaptureRecord) -> Unit,
+    /** 页面和内嵌框架请求的每个地址，在 WebView 的网络线程回调。 */
+    private val onResource: (String) -> Unit,
 ) {
     private val ui = Handler(Looper.getMainLooper())
     private val defaultUa: String = web.settings.userAgentString
@@ -67,6 +70,12 @@ class Browser(
             // 拦下应用跳转链接（intent:// 等），避免变成错误页
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                 request.url.scheme !in setOf("http", "https")
+
+            // 只旁观，返回 null 让请求照常进行
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                onResource(request.url.toString())
+                return null
+            }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 loading = true

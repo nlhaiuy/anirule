@@ -136,7 +136,14 @@ class AnalyzerTest {
         assertTrue(a.needsRaw(page))
         a.raw(page, detailHtml)
         a.page(page, detailHtml)
+        assertEquals(StageState.WAITING, a.snapshot().play.state)
+        assertFalse(a.snapshot().complete)
+        a.resource("https://jx.example.com:8443/vip/?url=age_secret")
+        assertEquals(StageState.WAITING, a.snapshot().play.state)
+        a.resource("https://cdn.example.com/a/index.m3u8?sign=secret")
         assertTrue(a.snapshot().complete, a.snapshot().toString())
+        assertTrue(a.resourceReport().none { "secret" in it })
+        assertEquals(2, a.resourceReport().size)
         assertEquals("no-channel", a.snapshot().rule!!.text("channelFormatId"))
     }
 

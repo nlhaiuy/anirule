@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity() {
             },
             onUrl = { if (!address.hasFocus() && it.startsWith("http")) address.setText(it) },
             onRecord = { session?.receive(it) },
+            onResource = { session?.resource(it) },
         )
         browser.setDesktop(desktop)
         address.setText(prefs.getString("url", ""))
@@ -336,7 +337,7 @@ class MainActivity : AppCompatActivity() {
             "站点 ${session?.home.orEmpty()}",
             "当前页面 ${browser.url}",
             "关键词 $keyword，模式 ${session?.latest?.mode}",
-        ) + log).joinToString("\n")
+        ) + log + session?.resourceReport.orEmpty()).joinToString("\n")
     }
 
     // ---------- 导出 ----------

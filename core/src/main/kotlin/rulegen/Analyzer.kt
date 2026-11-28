@@ -47,6 +47,7 @@ class Analyzer(val keyword: String, var siteName: String = "示例动漫", var i
     private var search: SearchHit? = null
     private var htmlSearch: HtmlSearch? = null
     private var htmlDetail: HtmlDetail? = null
+    private val probe = VideoProbe()
     private var searchProblem = ""
     private var detailProblem = ""
 
@@ -66,6 +67,14 @@ class Analyzer(val keyword: String, var siteName: String = "示例动漫", var i
         while (apis.size > MAX_APIS) apis.removeAt(if (apis[0] === search?.api) 1 else 0)
         rebuild()
     }
+
+    /** 页面（含内嵌框架）加载了一个资源。只在网页规则的详情识别完成后记录。 */
+    fun resource(url: String) {
+        if (search == null && htmlDetail != null && probe.add(url)) rebuild()
+    }
+
+    /** 给诊断信息用：播放时看到的相关地址（查询参数已去掉）。 */
+    fun resourceReport(): List<String> = probe.report()
 
     /** 当前页面是否需要原始 HTML（不执行 JS 的版本）。只在需要时请求，避免触发站点的频率限制。 */
     fun needsRaw(url: String): Boolean {
@@ -153,6 +162,7 @@ class Analyzer(val keyword: String, var siteName: String = "示例动漫", var i
         val report = DetailGen.test(JsonObject(generated.config), raw)
         if (report.ok) {
             htmlDetail = HtmlDetail(generated.config, report.message, generated.note)
+            probe.clear()
             detailProblem = ""
         } else detailProblem = "剧集规则测试未通过：${report.message}"
     }
@@ -335,10 +345,18 @@ class Analyzer(val keyword: String, var siteName: String = "示例动漫", var i
                 detailProblem.isNotEmpty() -> Stage(StageState.PROBLEM, detailProblem)
                 else -> Stage(StageState.WAITING)
             }
+            val playStage = when {
+                probe.found -> Stage(StageState.DONE, "抓到默认规则能匹配的视频地址")
+                else -> Stage(StageState.WAITING, if (probe.nested) "已打开嵌套播放页，还没看到匹配的视频地址" else "")
+            }
             Progress(
                 Mode.HTML, Stage(StageState.DONE, "网页，${found.report.names.size} 个结果"), detailStage,
-                Stage(StageState.NOT_NEEDED, "网页规则不需要"), htmlRule(found),
-                if (detail == null) "请在网页里点进任意一个搜索结果" else "规则已生成，可以复制或分享",
+                playStage, htmlRule(found),
+                when {
+                    detail == null -> "请在网页里点进任意一个搜索结果"
+                    !probe.found -> "请点一集并让视频开始播放，用来检查 Animeko 能否找到视频（规则已可复制，但播放未验证）"
+                    else -> "已看到可匹配的视频地址；能否播放请在 Animeko 里确认"
+                },
             )
         }
     }

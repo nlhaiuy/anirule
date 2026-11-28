@@ -65,9 +65,9 @@ object Autopilot {
                 now = pilot.await(STEP_WAIT, ::played)
             }
             if (pilot.cancelled()) return STOPPED
-            if (!played(now)) return "没抓到播放接口。${now.hint}"
+            if (!played(now)) return "没抓到播放地址。${now.hint}"
         }
-        return "全部完成，可以复制或分享规则"
+        return "识别完成，可以复制或分享规则；能否播放请在 Animeko 里确认"
     }
 
     private const val STOPPED = "已停止自动操作，可以继续手动浏览"

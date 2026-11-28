@@ -73,6 +73,14 @@ class Session(
         ui.post { if (!closed) onChanged(next) }
     }
 
+    @Volatile var resourceReport: List<String> = emptyList()
+        private set
+
+    fun resource(url: String) = work {
+        analyzer.resource(url)
+        resourceReport = analyzer.resourceReport()
+    }
+
     fun receive(record: CaptureRecord) = work {
         val waiting = rawUrl
         if (waiting != null && record.type == "fetch" && record.method == "GET" && Analyzer.samePage(record.url, waiting)) {
