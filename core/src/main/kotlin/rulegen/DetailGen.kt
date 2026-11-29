@@ -24,6 +24,9 @@ object DetailGen {
         Regex("^0*\\d{1,4}(?:\\.\\d+)?$"),
         Regex("^\\d{1,4}\\s*[话話集]$"),
     )
+    // 常和剧集混在同一容器里的翻季/翻页按钮。选择器无法单独排除时允许它们留在结果里：
+    // Animeko 提取不出集号时用整段文字当集号，不会匹配到任何数字剧集
+    private val NAV_TEXT = Regex("^[上下前后後]\\s*一?\\s*[季部集话話页頁篇]$")
     private val NUMBER = Regex("\\d+(?:\\.\\d+)?")
 
     // 候选的集数提取正则（Animeko 约定：命名组 ep）。按顺序取第一个对全部集数文本都成立的
@@ -165,6 +168,16 @@ object DetailGen {
         return best?.els
     }
 
+    private fun withoutNav(eps: List<Element>) = eps.filterNot { NAV_TEXT.matches(anchorText(it)) }
+
+    /** 有提取不出集数的项时返回失败说明，带上前几项的文字和链接，方便定位。 */
+    private fun unparsable(eps: List<Element>, re: Regex): String? {
+        val bad = eps.filter { re.find(anchorText(it))?.groups?.get("ep") == null }
+        if (bad.isEmpty()) return null
+        val examples = bad.take(3).joinToString("、") { "「${anchorText(it).take(20)}」${it.attr("href").take(60)}" }
+        return "剧集：有 ${bad.size} 个无法提取集数：$examples"
+    }
+
     /** 用生成的配置在详情页上实际跑一遍。cfg 是 searchConfig 对象。 */
     fun test(cfg: JsonObject, html: String): TestReport {
         val doc = Jsoup.parse(html)
@@ -177,10 +190,11 @@ object DetailGen {
                     val eps = doc.select(s(c, "selectEpisodes"))
                     if (eps.isEmpty()) return TestReport(false, "剧集：selectEpisodes 没有选中任何元素")
                     val re = Regex(s(c, "matchEpisodeSortFromName"))
-                    val bad = eps.count { re.find(it.text().trim())?.groups?.get("ep") == null }
-                    if (bad > 0) return TestReport(false, "剧集：有 $bad 个无法提取集数")
-                    if (eps.any { it.attr("href").isEmpty() }) return TestReport(false, "剧集：存在空链接")
-                    return TestReport(true, "剧集 ${eps.size} 集（无线路）")
+                    val real = withoutNav(eps)
+                    if (real.isEmpty()) return TestReport(false, "剧集：只选中了翻页按钮")
+                    unparsable(real, re)?.let { return TestReport(false, it) }
+                    if (real.any { it.attr("href").isEmpty() }) return TestReport(false, "剧集：存在空链接")
+                    return TestReport(true, "剧集 ${real.size} 集（无线路）")
                 }
                 "index-grouped" -> {
                     val c = cfg["selectorChannelFormatFlattened"]
@@ -193,9 +207,9 @@ object DetailGen {
                     val epRe = Regex(s(c, "matchEpisodeSortFromName"))
                     var total = 0
                     for (l in lists) {
-                        val eps = l.select(s(c, "selectEpisodesFromList"))
+                        val eps = withoutNav(l.select(s(c, "selectEpisodesFromList")))
                         if (eps.isEmpty()) return TestReport(false, "线路：有列表选不到剧集")
-                        if (eps.any { epRe.find(it.text().trim())?.groups?.get("ep") == null }) return TestReport(false, "剧集：有无法提取集数的项")
+                        unparsable(eps, epRe)?.let { return TestReport(false, it) }
                         total += eps.size
                     }
                     return TestReport(true, "线路 ${names.size} 条，剧集共 $total 个")

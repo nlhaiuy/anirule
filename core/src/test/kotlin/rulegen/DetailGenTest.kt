@@ -81,6 +81,30 @@ class DetailGenTest {
         assertTrue(DetailGen.test(cfg(r), twoListsNoTabs).ok)
     }
 
+    private fun withExtra(html: String, text: String) =
+        html.replace("</ul></div>", "<li><a href=\"/anime/2/\">$text</a></li></ul></div>")
+
+    @Test
+    fun nextSeasonButtonIsIgnored() {
+        for (html in listOf(channels, twoListsNoTabs)) {
+            val page = withExtra(html, "下一季")
+            val rep = DetailGen.test(cfg(assertNotNull(DetailGen.generate(page))), page)
+            assertTrue(rep.ok, rep.message)
+        }
+        val page = plain.replace("04</a>", "04</a><a href=\"/anime/2/\">下一季</a>")
+        val rep = DetailGen.test(cfg(assertNotNull(DetailGen.generate(page))), page)
+        assertTrue(rep.ok, rep.message)
+        assertEquals("剧集 4 集（无线路）", rep.message)
+    }
+
+    @Test
+    fun otherUnparsableItemsAreReported() {
+        val page = withExtra(channels, "花絮")
+        val rep = DetailGen.test(cfg(assertNotNull(DetailGen.generate(page))), page)
+        assertTrue(!rep.ok)
+        assertTrue("「花絮」/anime/2/" in rep.message, rep.message)
+    }
+
     @Test
     fun yearListIsNotEpisodes() {
         assertNull(DetailGen.generate(onlyYears))
